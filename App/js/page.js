@@ -259,17 +259,18 @@
   const clean = (s) => (s || '').replace(/\s+/g, ' ').trim();
   const KINDS = /^(song|video|album|single|ep|playlist|artist|episode|podcast|profile)$/i;
 
+  // A right-click makes WebKit select the word under the pointer before the menu event, so
+  // only text that was already selected when the button went down counts as a selection.
+  let selectedBefore = '';
+  document.addEventListener('mousedown', () => { selectedBefore = String(getSelection()); }, true);
+
   function describe(target) {
-    const out = { selection: clean(String(getSelection())) };
+    const out = { selection: clean(selectedBefore) };
     const textEl = target.closest('yt-formatted-string, a, h1, h2, h3, .title, .artist, .subtitle, .byline, span, p');
     out.text = textEl ? clean(textEl.innerText).slice(0, 300) : '';
     const a = target.closest('a[href]');
     if (a && /youtube\.com/.test(a.href)) { out.linkURL = a.href; out.linkText = clean(a.innerText); }
 
-    if (target.closest('ytmusic-miniplayer, #ytm-air-player, ytmusic-player-page, ytmusic-player')) {
-      const np = nowPlaying();
-      return Object.assign(out, { now: true, title: np.title, artist: np.artist, videoId: np.videoId, time: np.time });
-    }
     const row = target.closest('ytmusic-responsive-list-item-renderer, ytmusic-two-row-item-renderer, ytmusic-player-queue-item');
     if (row) {
       const t = row.querySelector('.title, .song-title');
@@ -285,6 +286,14 @@
         out.itemURL = link.href;
         try { out.videoId = new URL(link.href).searchParams.get('v') || ''; } catch (e) {}
       }
+      // Queue rows have no link; their video id is in the element's data.
+      if (!out.videoId && row.data && row.data.videoId) out.videoId = row.data.videoId;
+      return out;
+    }
+    // Rows come first: the queue sits inside the player page.
+    if (target.closest('ytmusic-miniplayer, #ytm-air-player, ytmusic-player-page, ytmusic-player')) {
+      const np = nowPlaying();
+      return Object.assign(out, { now: true, title: np.title, artist: np.artist, videoId: np.videoId, time: np.time });
     }
     return out;
   }
@@ -294,6 +303,7 @@
     if (e.target.closest('input, textarea, [contenteditable="true"], [contenteditable=""]')) return;
     e.preventDefault();
     e.stopPropagation();
+    if (!selectedBefore) getSelection().removeAllRanges();
     post(Object.assign({ cmd: 'menu', playerMode: inPlayerMode() }, describe(e.target)));
   }, true);
 

@@ -16,7 +16,7 @@ Chrome can't do this. Chromium (and so every Electron app) has Google Cast but n
 - **Player Mode** (⇧⌘P, or the button next to AirPlay): artwork, title and artist, a seek bar and big Previous / Play / Next buttons, nothing else. Made for background listening, when all you do is change track. Space plays and pauses; Esc leaves.
 - **Bigger transport buttons** in the regular player bar too.
 - **Right-click anything to copy it.** The menu offers, depending on what you clicked:
-  - Copy the text, or "Title — Artist"
+  - Copy the text, or the title and artist
   - Copy Link, and for the song that's playing, Copy Link at the current time (`music.youtube.com/watch?v=…&t=95`)
   - Open on YouTube (at the current time for the song that's playing)
   - Search YouTube for the title and artist, to find the video

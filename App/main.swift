@@ -146,6 +146,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate, WKNaviga
     window = PlayerWindow(contentRect: dockedFrame(), styleMask: [.titled, .closable, .miniaturizable, .resizable],
                       backing: .buffered, defer: false)
     window.title = "YouTube Music"
+    window.titleVisibility = .hidden // kept for umark and the Window menu; the page shows the song
     window.contentView = web
     window.delegate = self
     window.isReleasedWhenClosed = false
@@ -199,7 +200,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate, WKNaviga
       now = NowPlaying(videoId: body["videoId"] as? String ?? "", title: body["title"] as? String ?? "",
                        artist: body["artist"] as? String ?? "", time: body["time"] as? Double ?? 0,
                        paused: body["paused"] as? Bool ?? true, at: Date())
-      window.title = now.title.isEmpty ? "YouTube Music" : now.display
+      let title = now.title.isEmpty ? "YouTube Music" : now.display
+      if window.title != title { window.title = title }
     case "playerMode":
       playerModeItem.state = (body["on"] as? Bool ?? false) ? .on : .off
     case "menu":
@@ -232,7 +234,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate, WKNaviga
     }
     copyItem("Copy", selection)
     copyItem("Copy “\(short(text))”", text)
-    if !title.isEmpty { let full = artist.isEmpty ? title : "\(title) — \(artist)"; copyItem("Copy “\(short(full))”", full) }
+    if !title.isEmpty { let full = artist.isEmpty ? title : "\(title) — \(artist)"; copyItem(artist.isEmpty ? "Copy Title" : "Copy Title and Artist", full) }
     groups.append(copies)
 
     var links: [NSMenuItem] = []
