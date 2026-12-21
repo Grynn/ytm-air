@@ -55,8 +55,10 @@
   }
 
   // Press YouTube Music's own transport buttons, so its queue and state stay in charge.
+  // Signed-out visitors (and older layouts) get ytmusic-player-bar instead of the miniplayer.
+  const OLD_BAR = { Previous: '.previous-button', PlayPause: '#play-pause-button', Next: '.next-button' };
   function press(which) {
-    const b = $(`.ytmusicPlayerControls${which}Button button`);
+    const b = $(`.ytmusicPlayerControls${which}Button button`) || $(`ytmusic-player-bar ${OLD_BAR[which]}`);
     if (b) { b.click(); return; }
     const m = media();
     if (which === 'PlayPause' && m) m.paused ? m.play() : m.pause();
@@ -291,7 +293,7 @@
       return out;
     }
     // Rows come first: the queue sits inside the player page.
-    if (target.closest('ytmusic-miniplayer, #ytm-air-player, ytmusic-player-page, ytmusic-player')) {
+    if (target.closest('ytmusic-miniplayer, ytmusic-player-bar, #ytm-air-player, ytmusic-player-page, ytmusic-player')) {
       const np = nowPlaying();
       return Object.assign(out, { now: true, title: np.title, artist: np.artist, videoId: np.videoId, time: np.time });
     }

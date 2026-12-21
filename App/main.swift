@@ -4,6 +4,7 @@
 import AppKit
 import WebKit
 
+let appID = Bundle.main.bundleIdentifier ?? "com.grynn.ytm-air"
 let home = URL(string: "https://music.youtube.com/")!
 // Google rejects sign-in from unknown embedded browsers; present as Safari.
 let safariUA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15"
@@ -147,7 +148,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate, WKNaviga
                       backing: .buffered, defer: false)
     window.title = "YouTube Music"
     window.titleVisibility = .hidden // kept for umark and the Window menu; the page shows the song
-    window.contentView = web
+    // Not `contentView = web`: WebKit gives its AirPlay picker a position in window
+    // coordinates, which a flipped content view (WKWebView is one) turns upside down, so the
+    // picker for a button at the top opened at the bottom.
+    let content = NSView(frame: NSRect(origin: .zero, size: window.contentLayoutRect.size))
+    web.frame = content.bounds
+    web.autoresizingMask = [.width, .height]
+    content.addSubview(web)
+    window.contentView = content
+    window.initialFirstResponder = web
     window.delegate = self
     window.isReleasedWhenClosed = false
     window.tabbingMode = .disallowed
@@ -160,7 +169,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate, WKNaviga
     // then `bin/ytm-air-eval 'js'` runs JavaScript in the page and prints the result.
     if UserDefaults.standard.bool(forKey: "Scripting") {
       DistributedNotificationCenter.default().addObserver(self, selector: #selector(evalRequest(_:)),
-                                                          name: Notification.Name("com.grynn.ytm-air.eval"), object: nil)
+                                                          name: Notification.Name(appID + ".eval"), object: nil)
     }
 
     window.makeKeyAndOrderFront(nil)
@@ -294,7 +303,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate, WKNaviga
 
   @objc func evalRequest(_ note: Notification) {
     guard let js = note.object as? String else { return }
-    let dir = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("com.grynn.ytm-air")
+    let dir = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent(appID)
     try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
     let out = dir.appendingPathComponent("eval.out")
     let write: (String) -> Void = { try? $0.write(to: out, atomically: true, encoding: .utf8) }

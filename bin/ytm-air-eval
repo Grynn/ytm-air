@@ -3,11 +3,13 @@
 # or a command: @dock, @front, @route (AirPlay route and volume), @snap (page as PNG).
 # Needs the developer hook on: defaults write com.grynn.ytm-air Scripting -bool true
 set -euo pipefail
-out="$HOME/Library/Caches/com.grynn.ytm-air/eval.out"
+# YTM_AIR_ID targets a test copy built with another bundle id.
+id="${YTM_AIR_ID:-com.grynn.ytm-air}"
+out="$HOME/Library/Caches/$id/eval.out"
 rm -f "$out"
 /usr/bin/swift -e '
 import Foundation
-DistributedNotificationCenter.default().postNotificationName(.init("com.grynn.ytm-air.eval"), object: CommandLine.arguments[1], userInfo: nil, deliverImmediately: true)
-' "$1" 2>/dev/null
+DistributedNotificationCenter.default().postNotificationName(.init(CommandLine.arguments[1] + ".eval"), object: CommandLine.arguments[2], userInfo: nil, deliverImmediately: true)
+' "$id" "$1" 2>/dev/null
 for _ in $(seq 50); do [[ -f "$out" ]] && { cat "$out"; echo; exit 0; }; sleep 0.1; done
 echo "no answer (is YTM Air running, with Scripting on?)" >&2; exit 1
