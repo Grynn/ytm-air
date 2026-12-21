@@ -35,8 +35,8 @@ install: build
 	mkdir -p $(HOME)/Applications
 	rsync -a --delete "$(APP)/" "$(HOME)/Applications/YTM Air.app/"
 
-run: install
-	open "$(HOME)/Applications/YTM Air.app"
+run: build
+	open "$(APP)"
 
 # Release zip, always ad-hoc signed (no personal identity in a public download).
 release:

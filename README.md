@@ -4,9 +4,22 @@
 
 <p align="center"><b>YouTube Music in its own Mac window, with AirPlay just for that window.</b></p>
 
+<p align="center"><img src="Assets/banner.jpg" alt="Illustration: sound travelling from a laptop to a smart speaker across a desk"></p>
+
 Send YouTube Music to a HomePod, an AirPlay speaker or an Apple TV, and leave the rest of your Mac's sound where it is: calls, videos and notifications stay on your Mac.
 
 Chrome can't do this. Chromium (and so every Electron app) has Google Cast but no AirPlay, so the usual fix is to send *all* of the Mac's audio to the speaker, or to run an audio-capture tool. YTM Air is a small native wrapper around `music.youtube.com` built on WebKit, which supports AirPlay for web media, so only this app's audio moves.
+
+<table>
+  <tr>
+    <td width="50%"><img src="Assets/window.png" alt="YTM Air's regular view: YouTube Music with the AirPlay and Player Mode buttons at the top right"></td>
+    <td width="50%"><img src="Assets/player-mode.png" alt="Player Mode: large artwork, title, seek bar and big Previous, Pause and Next buttons"></td>
+  </tr>
+  <tr>
+    <td align="center">Regular view</td>
+    <td align="center">Player Mode</td>
+  </tr>
+</table>
 
 ## Features
 
@@ -36,7 +49,14 @@ Or download `YTM-Air-<version>.zip` from [Releases](https://github.com/Grynn/ytm
 
 Requires macOS 14 (Sonoma) or later, on Apple silicon or Intel.
 
-> The app is ad-hoc signed, not notarised. The Homebrew cask clears the quarantine flag so it opens normally. If you downloaded the zip yourself, right-click the app and choose **Open** the first time, or run `xattr -dr com.apple.quarantine "/Applications/YTM Air.app"`.
+### Not notarised
+
+YTM Air is ad-hoc signed and **not notarised by Apple**, so Apple hasn't checked it for malware and macOS can't confirm who made it.
+
+- **Homebrew:** nothing to do. The cask clears the quarantine flag, so the app opens normally.
+- **Zip download:** macOS blocks the first launch. Try to open the app once, then go to **System Settings › Privacy & Security** and click **Open Anyway**. Or run `xattr -dr com.apple.quarantine "/Applications/YTM Air.app"`.
+
+If you'd rather not trust the download, [build it from source](#build-from-source).
 
 ## Use
 
@@ -66,9 +86,10 @@ Needs the Xcode command-line tools (`xcode-select --install`).
 
 ```sh
 git clone https://github.com/Grynn/ytm-air && cd ytm-air
-make run        # builds build/YTMAir.app, installs to ~/Applications/YTM Air.app and opens it
+make run        # builds build/YTMAir.app and opens it
 ```
 
+- `make install` copies the app to `~/Applications`. Skip it if you installed with Homebrew, or you'll have two copies.
 - `make build` builds a universal (Apple silicon and Intel) app, ad-hoc signed. To sign with your own identity, put `SIGN_ID = <your identity>` in a `local.mk` file.
 - `make release` builds the zip that goes on GitHub Releases and prints its SHA-256.
 - The icon is drawn in `Assets/icon.svg`; `make App/AppIcon.icns` rebuilds it (needs `brew install librsvg`).
