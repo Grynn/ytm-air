@@ -1,0 +1,13 @@
+#!/bin/bash
+# ytm-air-eval 'JS function body' — run JavaScript in the YTM Air page (use `return`),
+# or a command: @dock, @front, @route (AirPlay route and volume). Prints the result.
+# Needs the developer hook on: defaults write com.grynn.ytm-air Scripting -bool true
+set -euo pipefail
+out="$HOME/Library/Caches/com.grynn.ytm-air/eval.out"
+rm -f "$out"
+/usr/bin/swift -e '
+import Foundation
+DistributedNotificationCenter.default().postNotificationName(.init("com.grynn.ytm-air.eval"), object: CommandLine.arguments[1], userInfo: nil, deliverImmediately: true)
+' "$1" 2>/dev/null
+for _ in $(seq 50); do [[ -f "$out" ]] && { cat "$out"; echo; exit 0; }; sleep 0.1; done
+echo "no answer (is YTM Air running, with Scripting on?)" >&2; exit 1
