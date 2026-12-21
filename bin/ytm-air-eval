@@ -1,6 +1,6 @@
 #!/bin/bash
 # ytm-air-eval 'JS function body' — run JavaScript in the YTM Air page (use `return`),
-# or a command: @dock, @front, @route (AirPlay route and volume). Prints the result.
+# or a command: @dock, @front, @route (AirPlay route and volume), @snap (page as PNG).
 # Needs the developer hook on: defaults write com.grynn.ytm-air Scripting -bool true
 set -euo pipefail
 out="$HOME/Library/Caches/com.grynn.ytm-air/eval.out"

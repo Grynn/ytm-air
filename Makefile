@@ -13,10 +13,10 @@ MIN_OS  := 14.0
 build: $(APP)/Contents/MacOS/YTMAir
 
 # Universal binary: Apple silicon and Intel.
-$(APP)/Contents/MacOS/YTMAir: App/main.swift App/Info.plist App/AppIcon.icns
+$(APP)/Contents/MacOS/YTMAir: App/main.swift App/Info.plist App/AppIcon.icns $(wildcard App/js/*.js)
 	mkdir -p "$(APP)/Contents/MacOS" "$(APP)/Contents/Resources"
 	cp App/Info.plist "$(APP)/Contents/Info.plist"
-	cp App/AppIcon.icns "$(APP)/Contents/Resources/AppIcon.icns"
+	cp App/AppIcon.icns App/js/*.js "$(APP)/Contents/Resources/"
 	swiftc -O -target arm64-apple-macos$(MIN_OS) App/main.swift -o build/YTMAir-arm64
 	swiftc -O -target x86_64-apple-macos$(MIN_OS) App/main.swift -o build/YTMAir-x86_64
 	lipo -create build/YTMAir-arm64 build/YTMAir-x86_64 -output "$@"

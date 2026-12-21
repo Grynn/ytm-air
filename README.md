@@ -13,10 +13,18 @@ Chrome can't do this. Chromium (and so every Electron app) has Google Cast but n
 - **AirPlay button at the top right**, next to your avatar. Pick a speaker and only YTM Air plays there.
 - **Pause is silent at once.** An AirPlay speaker holds a second or two of audio, so a plain pause is heard late. YTM Air drops the speaker's volume to zero the moment you pause and restores it when you play.
 - **The volume slider works while AirPlaying.** YouTube Music's volume control sets the speaker's volume. (In a plain WebKit view it does nothing once the audio is on AirPlay.)
+- **Player Mode** (⇧⌘P, or the button next to AirPlay): artwork, title and artist, a seek bar and big Previous / Play / Next buttons, nothing else. Made for background listening, when all you do is change track. Space plays and pauses; Esc leaves.
+- **Bigger transport buttons** in the regular player bar too.
+- **Right-click anything to copy it.** The menu offers, depending on what you clicked:
+  - Copy the text, or "Title — Artist"
+  - Copy Link, and for the song that's playing, Copy Link at the current time (`music.youtube.com/watch?v=…&t=95`)
+  - Open on YouTube (at the current time for the song that's playing)
+  - Search YouTube for the title and artist, to find the video
+- **Link to the current moment.** ⇧⌘C copies a link to the song that's playing at the current second. The window also reports that link and "Title — Artist" as its document, so tools that copy a link to the front window, such as [umark](https://github.com/Grynn/umark), pick it up.
 - **Music only.** One window, `music.youtube.com`, no tabs. Links to anywhere else open in your default browser.
 - **Stays out of the way.** The window docks to the right of the built-in display (⌥⌘D re-docks it). Closing the window hides the app and the music keeps playing; ⌘Q quits.
 - **Stays signed in** between launches, like Safari.
-- **Small.** One Swift file, no dependencies, no telemetry.
+- **Small.** One Swift file and two page scripts, no dependencies, no telemetry.
 
 ## Install
 
@@ -37,6 +45,14 @@ Requires macOS 14 (Sonoma) or later, on Apple silicon or Intel.
 3. To come back to the Mac, open the AirPlay menu again and tick your Mac.
 
 The speaker volume slider in the AirPlay menu and YouTube Music's own volume slider both set the speaker's volume.
+
+| Shortcut | Does |
+|---|---|
+| ⇧⌘P | Player Mode on / off |
+| ⇧⌘C | Copy a link to the current song at the current time |
+| ⌥⌘D | Dock the window to the right of the built-in display |
+| ⇧⌘H | YouTube Music home |
+| Space | Play / pause |
 
 ### Settings
 
@@ -59,7 +75,7 @@ make run        # builds build/YTMAir.app, installs to ~/Applications/YTM Air.ap
 
 ## How it works
 
-`App/main.swift` is the whole app: an `NSWindow` holding a `WKWebView` with `allowsAirPlayForMediaPlayback` on, and a Safari user agent so Google sign-in works.
+`App/main.swift` is the app: an `NSWindow` holding a `WKWebView` with `allowsAirPlayForMediaPlayback` on, and a Safari user agent so Google sign-in works. Two scripts are injected into the page: `App/js/early.js` (pause and volume, before YouTube Music's own code runs) and `App/js/page.js` (buttons, Player Mode, the right-click menu's targets, now-playing reports). The page tells the app what was right-clicked and the app draws a native menu.
 
 - **The AirPlay button** is injected into the page. WebKit opens its AirPlay picker only for a real click inside the page, not for a native button, a script call or a synthesized event, so the button has to live in the page.
 - **Speaker volume.** WebKit plays the page's audio through an `AVOutputContext` in the app's process. YTM Air records each one as it's created. The context whose device isn't this Mac is the AirPlay route, and its `volume` is the speaker's volume. Pause sets it to 0 first, and the page's volume changes are forwarded to it. These are private AVFoundation calls: they work on macOS 27 but could break in a future release, and then YTM Air falls back to plain WebKit behaviour.

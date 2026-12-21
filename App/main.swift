@@ -8,66 +8,51 @@ let home = URL(string: "https://music.youtube.com/")!
 // Google rejects sign-in from unknown embedded browsers; present as Safari.
 let safariUA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15"
 
-// An AirPlay button in YouTube Music's top bar, left of the account avatar. WebKit only
-// opens its AirPlay picker for a real click inside the page (not for evaluateJavaScript,
-// a native button or a synthesized event), so the button has to live in the DOM.
-let airplayButtonJS = """
-(() => {
-  const ICON = 'M6 22h12l-6-6-6 6zM21 3H3c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h4v-2H3V5h18v12h-4v2h4c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2z';
-  function add() {
-    if (document.getElementById('ytm-air-airplay')) return;
-    const bar = document.querySelector('ytmusic-nav-bar #right-content');
-    if (!bar) return;
-    const b = document.createElement('button');
-    b.id = 'ytm-air-airplay';
-    b.title = 'AirPlay';
-    b.setAttribute('aria-label', 'AirPlay');
-    // YouTube enforces Trusted Types, so no innerHTML: build the icon with DOM calls.
-    const NS = 'http://www.w3.org/2000/svg';
-    const s = document.createElementNS(NS, 'svg');
-    s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('width', '24'); s.setAttribute('height', '24');
-    s.setAttribute('fill', 'currentColor');
-    const p = document.createElementNS(NS, 'path');
-    p.setAttribute('d', ICON);
-    s.appendChild(p);
-    b.appendChild(s);
-    b.style.cssText = 'background:none;border:0;color:var(--ytmusic-text-primary,#fff);cursor:pointer;padding:8px;margin-right:8px;display:flex;align-items:center;border-radius:50%';
-    b.onmouseenter = () => { b.style.background = 'rgba(255,255,255,.1)'; };
-    b.onmouseleave = () => { b.style.background = 'none'; };
-    b.onclick = (e) => {
-      e.stopPropagation();
-      const m = document.querySelector('video, audio');
-      if (!m) { b.title = 'AirPlay: play something first'; return; }
-      if (m.webkitShowPlaybackTargetPicker) m.webkitShowPlaybackTargetPicker();
-    };
-    const avatar = bar.querySelector('ytmusic-settings-button');
-    if (avatar) bar.insertBefore(b, avatar); else bar.appendChild(b);
+/// A script from the app bundle's Resources (App/js in the source tree).
+func bundledScript(_ name: String) -> String {
+  guard let url = Bundle.main.url(forResource: name, withExtension: "js"),
+        let js = try? String(contentsOf: url, encoding: .utf8) else { fatalError("missing \(name).js in the app bundle") }
+  return js
+}
+
+/// The window reports the current song's link, at the current second, as its accessibility
+/// document. Apps that link to "what's in front" (umark, for one) read that attribute.
+final class PlayerWindow: NSWindow {
+  var documentLink: (() -> String?)?
+  override func accessibilityDocument() -> String? { documentLink?() ?? super.accessibilityDocument() }
+}
+
+/// What's playing, as the page last reported it.
+struct NowPlaying {
+  var videoId = "", title = "", artist = ""
+  var time: Double = 0, paused = true, at = Date()
+
+  /// Playback position now, allowing for the time since the last report.
+  var position: Int { Int(paused ? time : time + Date().timeIntervalSince(at)) }
+  var display: String { artist.isEmpty ? title : "\(title) — \(artist)" }
+}
+
+func musicLink(_ id: String, at t: Int? = nil) -> String {
+  "https://music.youtube.com/watch?v=\(id)" + ((t ?? 0) > 0 ? "&t=\(t!)" : "")
+}
+func youTubeLink(_ id: String, at t: Int? = nil) -> String {
+  "https://www.youtube.com/watch?v=\(id)" + ((t ?? 0) > 0 ? "&t=\(t!)s" : "")
+}
+func clock(_ s: Int) -> String {
+  s >= 3600 ? String(format: "%d:%02d:%02d", s / 3600, s / 60 % 60, s % 60) : String(format: "%d:%02d", s / 60, s % 60)
+}
+
+/// A menu item that runs a closure.
+final class ActionItem: NSMenuItem {
+  let run: () -> Void
+  init(_ title: String, _ run: @escaping () -> Void) {
+    self.run = run
+    super.init(title: title, action: #selector(fire), keyEquivalent: "")
+    target = self
   }
-  new MutationObserver(add).observe(document.documentElement, { childList: true, subtree: true });
-  add();
-})();
-"""
-
-
-// Pause goes silent at once over AirPlay. The HomePod holds a second or two of audio, so a
-// plain pause is heard late; the route's volume, though, applies immediately. So: set the
-// route's volume to 0, then pause; restore it when playback resumes. The page's own volume does nothing
-// over AirPlay, so YouTube Music's volume slider is forwarded to the route as well.
-let routeVolumeJS = """
-(() => {
-  const post = (m) => { try { webkit.messageHandlers.ytmAir.postMessage(m); } catch (e) {} };
-  const pause = HTMLMediaElement.prototype.pause;
-  HTMLMediaElement.prototype.pause = function () {
-    if (!this.paused) post({ cmd: 'mute' });
-    return pause.apply(this, arguments);
-  };
-  document.addEventListener('playing', () => post({ cmd: 'unmute' }), true);
-  document.addEventListener('volumechange', (e) => {
-    const m = e.target;
-    post({ cmd: 'volume', volume: m.muted ? 0 : m.volume });
-  }, true);
-})();
-"""
+  required init(coder: NSCoder) { fatalError() }
+  @objc func fire() { run() }
+}
 
 // MARK: - AirPlay route volume (private AVFoundation)
 //
@@ -121,8 +106,11 @@ enum Route {
 }
 
 final class AppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate, WKNavigationDelegate, NSWindowDelegate, WKScriptMessageHandler {
-  var window: NSWindow!
+  var window: PlayerWindow!
   var web: WKWebView!
+  var now = NowPlaying()
+  var playerModeItem: NSMenuItem!
+  var sigterm: DispatchSourceSignal?
 
   var mutedForPause: NSObject?
   var savedVolume: Float = 0.5
@@ -134,28 +122,37 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate, WKNaviga
 
   func applicationDidFinishLaunching(_ note: Notification) {
     Route.install()
+    // `kill` (and app updaters) send SIGTERM: quit properly so a paused speaker gets its volume back.
+    signal(SIGTERM, SIG_IGN)
+    sigterm = DispatchSource.makeSignalSource(signal: SIGTERM, queue: .main)
+    sigterm?.setEventHandler { NSApp.terminate(nil) }
+    sigterm?.resume()
     let cfg = WKWebViewConfiguration()
     cfg.allowsAirPlayForMediaPlayback = true
     cfg.mediaTypesRequiringUserActionForPlayback = []
     cfg.websiteDataStore = .default() // keeps the Google sign-in between launches
     cfg.preferences.isElementFullscreenEnabled = true
 
-    cfg.userContentController.addUserScript(WKUserScript(source: routeVolumeJS, injectionTime: .atDocumentStart, forMainFrameOnly: true))
-    cfg.userContentController.add(self, name: "ytmAir")
-    cfg.userContentController.addUserScript(WKUserScript(source: airplayButtonJS, injectionTime: .atDocumentEnd, forMainFrameOnly: true))
+    let uc = cfg.userContentController
+    uc.addUserScript(WKUserScript(source: bundledScript("early"), injectionTime: .atDocumentStart, forMainFrameOnly: true))
+    uc.addUserScript(WKUserScript(source: bundledScript("page"), injectionTime: .atDocumentEnd, forMainFrameOnly: true))
+    uc.add(self, name: "ytmAir")
     web = WKWebView(frame: .zero, configuration: cfg)
     web.customUserAgent = safariUA
     web.uiDelegate = self
     web.navigationDelegate = self
     web.allowsBackForwardNavigationGestures = true
 
-    window = NSWindow(contentRect: dockedFrame(), styleMask: [.titled, .closable, .miniaturizable, .resizable],
+    window = PlayerWindow(contentRect: dockedFrame(), styleMask: [.titled, .closable, .miniaturizable, .resizable],
                       backing: .buffered, defer: false)
     window.title = "YouTube Music"
     window.contentView = web
     window.delegate = self
     window.isReleasedWhenClosed = false
     window.tabbingMode = .disallowed
+    window.documentLink = { [unowned self] in
+      now.videoId.isEmpty ? web.url?.absoluteString : musicLink(now.videoId, at: now.position)
+    }
     buildMenu()
 
     // Developer hook, off by default: `defaults write com.grynn.ytm-air Scripting -bool true`,
@@ -198,12 +195,98 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate, WKNaviga
     case "volume":
       guard let c = Route.airPlay, let v = body["volume"] as? Double else { return }
       if mutedForPause != nil { savedVolume = Float(v) } else { Route.setVolume(c, Float(v)) }
+    case "now":
+      now = NowPlaying(videoId: body["videoId"] as? String ?? "", title: body["title"] as? String ?? "",
+                       artist: body["artist"] as? String ?? "", time: body["time"] as? Double ?? 0,
+                       paused: body["paused"] as? Bool ?? true, at: Date())
+      window.title = now.title.isEmpty ? "YouTube Music" : now.display
+    case "playerMode":
+      playerModeItem.state = (body["on"] as? Bool ?? false) ? .on : .off
+    case "menu":
+      showContextMenu(body)
     default: break
     }
   }
 
   // Never leave the speaker muted behind us.
   func applicationWillTerminate(_ note: Notification) { restoreVolume() }
+
+  // MARK: Right-click menu, built from what the page says was clicked
+
+  func showContextMenu(_ b: [String: Any]) {
+    func str(_ k: String) -> String { ((b[k] as? String) ?? "").trimmingCharacters(in: .whitespacesAndNewlines) }
+    func short(_ s: String) -> String { s.count > 40 ? String(s.prefix(38)) + "…" : s }
+    let selection = str("selection"), text = str("text"), title = str("title"), artist = str("artist")
+    let videoId = str("videoId"), isNow = b["now"] as? Bool ?? false
+    let link = str("itemURL").isEmpty ? str("linkURL") : str("itemURL")
+    let t = isNow ? now.position : 0
+
+    let menu = NSMenu()
+    var groups: [[NSMenuItem]] = []
+
+    var copies: [NSMenuItem] = []
+    var copied = Set<String>()
+    func copyItem(_ label: String, _ value: String) {
+      guard !value.isEmpty, copied.insert(value).inserted else { return }
+      copies.append(ActionItem(label) { copy(value) })
+    }
+    copyItem("Copy", selection)
+    copyItem("Copy “\(short(text))”", text)
+    if !title.isEmpty { let full = artist.isEmpty ? title : "\(title) — \(artist)"; copyItem("Copy “\(short(full))”", full) }
+    groups.append(copies)
+
+    var links: [NSMenuItem] = []
+    if !videoId.isEmpty {
+      links.append(ActionItem("Copy Link") { copy(musicLink(videoId)) })
+      if t > 0 { links.append(ActionItem("Copy Link at \(clock(t))") { copy(musicLink(videoId, at: t)) }) }
+    } else if !link.isEmpty {
+      links.append(ActionItem("Copy Link") { copy(link) })
+    }
+    groups.append(links)
+
+    var youtube: [NSMenuItem] = []
+    if !videoId.isEmpty {
+      youtube.append(ActionItem(t > 0 ? "Open on YouTube at \(clock(t))" : "Open on YouTube") {
+        NSWorkspace.shared.open(URL(string: youTubeLink(videoId, at: t))!)
+      })
+    }
+    let query = title.isEmpty ? (selection.isEmpty ? text : selection) : [title, artist].filter { !$0.isEmpty }.joined(separator: " ")
+    if !query.isEmpty, var u = URLComponents(string: "https://www.youtube.com/results") {
+      u.queryItems = [URLQueryItem(name: "search_query", value: query)]
+      youtube.append(ActionItem("Search YouTube for “\(short(query))”") { NSWorkspace.shared.open(u.url!) })
+    }
+    groups.append(youtube)
+
+    let inPlayer = b["playerMode"] as? Bool ?? false
+    groups.append([
+      ActionItem(inPlayer ? "Leave Player Mode" : "Player Mode") { [unowned self] in togglePlayerMode() },
+      ActionItem("Back") { [unowned self] in web.goBack() },
+      ActionItem("Reload") { [unowned self] in web.reload() },
+    ])
+
+    for g in groups where !g.isEmpty {
+      if !menu.items.isEmpty { menu.addItem(.separator()) }
+      g.forEach(menu.addItem)
+    }
+    let p = web.convert(window.mouseLocationOutsideOfEventStream, from: nil)
+    menu.popUp(positioning: nil, at: p, in: web)
+
+    func copy(_ s: String) {
+      NSPasteboard.general.clearContents()
+      NSPasteboard.general.setString(s, forType: .string)
+    }
+  }
+
+  @objc func togglePlayerMode() {
+    web.evaluateJavaScript("window.ytmAir && ytmAir.togglePlayerMode()")
+  }
+
+  /// Copies a link to the current song at the current second (⇧⌘C).
+  @objc func copySongLink() {
+    guard !now.videoId.isEmpty else { NSSound.beep(); return }
+    NSPasteboard.general.clearContents()
+    NSPasteboard.general.setString(musicLink(now.videoId, at: now.position), forType: .string)
+  }
 
   @objc func goHome() { web.load(URLRequest(url: home)) }
 
@@ -216,6 +299,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate, WKNaviga
     switch js {
     case "@dock": dock(); write("docked")
     case "@route": write(Route.describe())
+    case "@now": write("title: \(window.title)\nnow: \(now)\ndocument: \(window.accessibilityDocument() ?? "nil")")
+    case "@snap":
+      web.takeSnapshot(with: nil) { img, err in
+        guard let img, let tiff = img.tiffRepresentation, let png = NSBitmapImageRep(data: tiff)?.representation(using: .png, properties: [:])
+        else { write("ERROR: \(String(describing: err))"); return }
+        let f = dir.appendingPathComponent("snap.png")
+        try? png.write(to: f)
+        write(f.path)
+      }
     case "@front": NSApp.activate(ignoringOtherApps: true); window.makeKeyAndOrderFront(nil); write("front")
     default:
       web.callAsyncJavaScript(js, arguments: [:], in: nil, in: .page) { result in
@@ -257,8 +349,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate, WKNaviga
       item("Copy", #selector(NSText.copy(_:)), "c"),
       item("Paste", #selector(NSText.paste(_:)), "v"),
       item("Select All", #selector(NSText.selectAll(_:)), "a"),
+      .separator(),
+      item("Copy Song Link at Current Time", #selector(copySongLink), "C", [.command, .shift], target: self),
     ])
+    playerModeItem = item("Player Mode", #selector(togglePlayerMode), "P", [.command, .shift], target: self)
     sub("View", [
+      playerModeItem,
+      .separator(),
       item("Reload", #selector(WKWebView.reload(_:)), "r", target: web),
       item("Home", #selector(goHome), "H", [.command, .shift], target: self),
       item("Back", #selector(WKWebView.goBack(_:)), "[", target: web),
@@ -298,10 +395,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate, WKNaviga
     guard let h = url.host?.lowercased() else { return true }
     return ["youtube.com", "google.com", "gstatic.com", "googleusercontent.com", "youtube-nocookie.com", "ytimg.com", "googlevideo.com"]
       .contains { h == $0 || h.hasSuffix("." + $0) } || h.hasPrefix("accounts.google.")
-  }
-
-  func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
-    window.title = "YouTube Music"
   }
 
   // Closing the window hides the app so music keeps playing; ⌘Q quits.
