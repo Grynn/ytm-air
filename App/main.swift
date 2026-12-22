@@ -143,6 +143,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate, WKNaviga
     web.uiDelegate = self
     web.navigationDelegate = self
     web.allowsBackForwardNavigationGestures = true
+    // Don't treat the page as hidden while another window or a full-screen switch covers it:
+    // that upsets AirPlay playback (see early.js), and music is meant to play in the background.
+    let occlusion = NSSelectorFromString("_setWindowOcclusionDetectionEnabled:")
+    if web.responds(to: occlusion) {
+      typealias F = @convention(c) (AnyObject, Selector, Bool) -> Void
+      unsafeBitCast(web.method(for: occlusion), to: F.self)(web, occlusion, false)
+    }
 
     window = PlayerWindow(contentRect: dockedFrame(), styleMask: [.titled, .closable, .miniaturizable, .resizable],
                       backing: .buffered, defer: false)
@@ -196,7 +203,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate, WKNaviga
     switch cmd {
     case "mute":
       // The route can't mute, so drop its volume to 0 and put it back on resume.
-      guard mutedForPause == nil, let c = Route.airPlay else { return }
+      let speaker = Route.airPlay
+      web.evaluateJavaScript("window.ytmAirOnSpeaker = \(speaker != nil)") // see early.js
+      guard mutedForPause == nil, let c = speaker else { return }
       savedVolume = Route.volume(c)
       Route.setVolume(c, 0)
       mutedForPause = c
