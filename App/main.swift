@@ -222,6 +222,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate, WKNaviga
       if window.title != title { window.title = title }
     case "playerMode":
       playerModeItem.state = (body["on"] as? Bool ?? false) ? .on : .off
+    case "fullScreen":
+      window.toggleFullScreen(nil)
+    case "leaveFullScreen":
+      if window.styleMask.contains(.fullScreen) { window.toggleFullScreen(nil) }
     case "menu":
       showContextMenu(body)
     default: break

@@ -234,7 +234,11 @@
   const inPlayerMode = () => document.documentElement.classList.contains('ytm-air-player-mode');
 
   document.addEventListener('keydown', (e) => {
-    if (!inPlayerMode()) return;
+    if (!inPlayerMode()) {
+      // Esc leaves full screen, as it does for a video; in a text field it keeps its usual job.
+      if (e.key === 'Escape' && !e.target.closest('input, textarea, [contenteditable]')) post({ cmd: 'leaveFullScreen' });
+      return;
+    }
     if (e.key === 'Escape') { setPlayerMode(false); e.preventDefault(); }
     else if (e.key === ' ' && !e.target.closest('input, textarea')) { press('PlayPause'); e.preventDefault(); e.stopPropagation(); }
   }, true);

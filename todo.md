@@ -10,6 +10,8 @@
     Built, but NOT yet tested over AirPlay; the rewind is intermittent, so repeat the test many times.
   Left: stress test on Study (full screen in/out, hide/show, rapid presses), check the speaker volume comes
   back, then release 0.2.2 and bump the cask.
+- [ ] The video's full-screen button and F put the app in full screen; Esc leaves (same branch). The page side
+  is tested on the real site; still to see on screen: the window switching when the button is pressed.
 - [ ] Tweet it (Vishal)
 
 ## Known limits (fine for now)
