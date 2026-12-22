@@ -28,5 +28,19 @@
 	<string>© 2026 Vishal Doshi. MIT License.</string>
 	<key>NSPrincipalClass</key>
 	<string>NSApplication</string>
+	<key>SUAutomaticallyUpdate</key>
+	<true/>
+	<key>SUEnableAutomaticChecks</key>
+	<true/>
+	<key>SUFeedURL</key>
+	<string>https://github.com/Grynn/ytm-air/releases/latest/download/appcast.xml</string>
+	<key>SUPublicEDKey</key>
+	<string>zfkpeCgdP5iP1BAkBrX/rlTedGGxIjrvi881Rrnjkvg=</string>
+	<key>SURequireSignedFeed</key>
+	<true/>
+	<key>SUScheduledCheckInterval</key>
+	<integer>21600</integer>
+	<key>SUVerifyUpdateBeforeExtraction</key>
+	<true/>
 </dict>
 </plist>

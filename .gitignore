@@ -1,3 +1,4 @@
 build/
+.sparkle/
 local.mk
 .DS_Store

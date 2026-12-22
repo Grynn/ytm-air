@@ -38,7 +38,8 @@ Chrome can't do this. Chromium (and so every Electron app) has Google Cast but n
 - **Music only.** One window, `music.youtube.com`, no tabs. Links to anywhere else open in your default browser.
 - **Stays out of the way.** The window docks to the right of the built-in display (⌥⌘D re-docks it). Closing the window hides the app and the music keeps playing; ⌘Q quits.
 - **Stays signed in** between launches, like Safari.
-- **Small.** One Swift file and two page scripts, no dependencies, no telemetry.
+- **Updates itself.** New versions download in the background and install when you quit, so an update never interrupts the music. To get one sooner, use **YTM Air › Check for Updates…**; once it's downloaded, that item becomes **Restart to Update**.
+- **Small.** Two Swift files, two page scripts and [Sparkle](https://sparkle-project.org) for updates. No telemetry.
 
 ## Install
 
@@ -80,6 +81,7 @@ The speaker volume slider in the AirPlay menu and YouTube Music's own volume sli
 | Setting | Default | Change with |
 |---|---|---|
 | Window width, as a share of the built-in display | 2/3 | `defaults write com.grynn.ytm-air WidthFraction -float 0.75` |
+| Automatic updates | on | `defaults write com.grynn.ytm-air SUEnableAutomaticChecks -bool false` |
 
 ## Build from source
 
@@ -92,7 +94,8 @@ make run        # builds build/YTMAir.app and opens it
 
 - `make install` copies the app to `~/Applications`. Skip it if you installed with Homebrew, or you'll have two copies.
 - `make build` builds a universal (Apple silicon and Intel) app, ad-hoc signed. To sign with your own identity, put `SIGN_ID = <your identity>` in a `local.mk` file.
-- `make release` builds the zip that goes on GitHub Releases and prints its SHA-256.
+- The first build downloads Sparkle (pinned by version and checksum) into `.sparkle/`.
+- `make release` builds the zip that goes on GitHub Releases and prints its SHA-256. `make publish` also signs the update feed, `appcast.xml`, and uploads both. It needs the private signing key, which is in the maintainer's login Keychain (account `com.grynn.ytm-air`).
 - The icon is drawn in `Assets/icon.svg`; `make App/AppIcon.icns` rebuilds it (needs `brew install librsvg`).
 
 ## How it works
@@ -102,9 +105,11 @@ make run        # builds build/YTMAir.app and opens it
 - **The AirPlay button** is injected into the page. WebKit opens its AirPlay picker only for a real click inside the page, not for a native button, a script call or a synthesized event, so the button has to live in the page.
 - **Speaker volume.** WebKit plays the page's audio through an `AVOutputContext` in the app's process. YTM Air records each one as it's created. The context whose device isn't this Mac is the AirPlay route, and its `volume` is the speaker's volume. Pause sets it to 0 first, and the page's volume changes are forwarded to it. These are private AVFoundation calls: they work on macOS 27 but could break in a future release, and then YTM Air falls back to plain WebKit behaviour.
 
+- **Updates.** `App/Updater.swift` runs Sparkle, which reads `appcast.xml` from the latest GitHub release at launch and every six hours. The feed and the download are both signed, and the app refuses either if the signature doesn't match.
+
 ## Privacy
 
-YTM Air talks only to YouTube and Google, exactly as Safari would. Your sign-in lives in the app's WebKit data store under `~/Library/WebKit/com.grynn.ytm-air`. Nothing else is collected or sent anywhere.
+The page talks only to YouTube and Google, exactly as Safari would. The app itself only contacts GitHub, to check for updates. Your sign-in lives in the app's WebKit data store under `~/Library/WebKit/com.grynn.ytm-air`. Nothing else is collected or sent anywhere.
 
 ## Not affiliated
 

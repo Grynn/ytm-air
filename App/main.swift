@@ -112,6 +112,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate, WKNaviga
   var now = NowPlaying()
   var playerModeItem: NSMenuItem!
   var sigterm: DispatchSourceSignal?
+  let updater = Updater()
 
   var mutedForPause: NSObject?
   var savedVolume: Float = 0.5
@@ -170,6 +171,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate, WKNaviga
     window.documentLink = { [unowned self] in
       now.videoId.isEmpty ? web.url?.absoluteString : musicLink(now.videoId, at: now.position)
     }
+    updater.start()
     buildMenu()
 
     // Developer hook, off by default: `defaults write com.grynn.ytm-air Scripting -bool true`,
@@ -360,6 +362,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate, WKNaviga
     }
     sub("YTM Air", [
       item("About YTM Air", #selector(NSApplication.orderFrontStandardAboutPanel(_:)), ""),
+      updater.menuItem,
       .separator(),
       item("Hide YTM Air", #selector(NSApplication.hide(_:)), "h"),
       .separator(),
