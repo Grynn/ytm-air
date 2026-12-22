@@ -19,7 +19,7 @@
 - Not notarised (explained in the README).
 
 ## Done
-- [x] The video's full-screen button and F put the app in full screen; Esc leaves (branch `airplay-freeze`; tested on screen on mba2026)
+- [x] F puts the app in full screen, Esc leaves; the mini-player and full-screen buttons over the video are hidden (branch `airplay-freeze`; tested on screen on mba2026)
 - [x] AirPlay menu opens under its button (0.2.1)
 - [x] README: banner, screenshots of both views, not-notarised section
 - [x] Alfred `ap` opens YTM Air

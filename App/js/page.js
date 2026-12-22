@@ -112,6 +112,11 @@
     .ytmusicPlayerControlsPreviousButton,
     .ytmusicPlayerControlsNextButton { transform: scale(1.2); margin: 0 6px !important; }
 
+    /* No mini-player or full-screen buttons over the video: full screen is the window's job
+       (green button, F). The mini player's own open and close buttons stay. */
+    ytmusic-player .player-minimize-button,
+    ytmusic-player .fullscreen-button { display: none !important; }
+
     /* Player Mode */
     #ytm-air-player { display: none; }
     html.ytm-air-player-mode #ytm-air-player {

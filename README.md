@@ -27,7 +27,7 @@ Chrome can't do this. Chromium (and so every Electron app) has Google Cast but n
 - **Pause is silent at once.** An AirPlay speaker holds a second or two of audio, so a plain pause is heard late. YTM Air drops the speaker's volume to zero the moment you pause and restores it when you play.
 - **The volume slider works while AirPlaying.** YouTube Music's volume control sets the speaker's volume. (In a plain WebKit view it does nothing once the audio is on AirPlay.)
 - **Player Mode** (⇧⌘P, or the button next to AirPlay): artwork, title and artist, a seek bar and big Previous / Play / Next buttons, nothing else. Made for background listening, when all you do is change track. Space plays and pauses; Esc leaves.
-- **One full screen.** The video's full-screen button (or F) puts the whole app in full screen, with all the controls still there. Press it again, or Esc, to leave.
+- **One full screen.** The green window button (or F) puts the whole app in full screen, with all the controls still there. F again, or Esc, leaves. The mini-player and full-screen buttons over the video are hidden.
 - **Bigger transport buttons** in the regular player bar too.
 - **Right-click anything to copy it.** The menu offers, depending on what you clicked:
   - Copy the text, or the title and artist

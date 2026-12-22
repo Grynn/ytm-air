@@ -9,9 +9,9 @@
 (() => {
   const post = (m) => { try { webkit.messageHandlers.ytmAir.postMessage(m); } catch (e) {} };
 
-  // The video's full-screen button (and YouTube Music's F key) switches the app's own window
-  // instead of WebKit's separate video window, so every control stays where it is. The page
-  // never becomes "full screen" itself, so the same button also leaves.
+  // YouTube Music's F key switches the app's own window instead of opening WebKit's separate
+  // video window, so every control stays where it is. The page never becomes "full screen"
+  // itself, so F also leaves. (The video's own full-screen button is hidden in page.js.)
   const fullScreen = function () { post({ cmd: 'fullScreen' }); return Promise.resolve(); };
   for (const name of ['requestFullscreen', 'webkitRequestFullscreen', 'webkitRequestFullScreen']) {
     if (name in Element.prototype) Element.prototype[name] = fullScreen;
