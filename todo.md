@@ -1,15 +1,6 @@
 # YTM Air: todo
 
 ## Open
-- [ ] **Pause/Play freezes over AirPlay, mostly after switching full screen** (branch `airplay-freeze`, not released).
-  Two WebKit bugs, neither caused by our volume drop:
-  - Play after a pause can leave the audio stuck if the stream was loaded shortly before. Seeking to the
-    current position before `play()` avoids it (old build froze 4 of 5 trials; with the seek, 0 of 11).
-  - After the page is hidden and shown (full-screen switch), a pause can rewind to the last seek point and the
-    next Play freezes ~20 s. Fix: put the position back after the pause, and turn off occlusion detection.
-    Built, but NOT yet tested over AirPlay; the rewind is intermittent, so repeat the test many times.
-  Left: stress test on Study (full screen in/out, hide/show, rapid presses), check the speaker volume comes
-  back, then release 0.2.2 and bump the cask.
 - [ ] Tweet it (Vishal)
 
 ## Known limits (fine for now)
@@ -19,7 +10,9 @@
 - Not notarised (explained in the README).
 
 ## Done
-- [x] F puts the app in full screen, Esc leaves; the mini-player and full-screen buttons over the video are hidden (branch `airplay-freeze`; tested on screen on mba2026)
+- [x] Pause/Play no longer freezes over AirPlay, including after full-screen switches (0.2.2; two WebKit bugs, explained
+  in `App/js/early.js`; confirmed on Study)
+- [x] F puts the app in full screen, Esc leaves; the mini-player and full-screen buttons over the video are hidden (0.2.2)
 - [x] AirPlay menu opens under its button (0.2.1)
 - [x] README: banner, screenshots of both views, not-notarised section
 - [x] Alfred `ap` opens YTM Air
